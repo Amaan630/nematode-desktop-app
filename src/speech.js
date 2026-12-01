@@ -1,9 +1,9 @@
 // A little marker-drawn note: the outline writes itself, then the lettering springs into place.
-function drawSpeech(ctx, text, x, y, t, reduced = false) {
+function drawSpeech(ctx, text, x, y, t, reduced = false, bounds = {left:0,top:0,right:innerWidth,bottom:innerHeight}) {
   ctx.save(); ctx.font = '20px "Lilita One", sans-serif';
   const half = Math.max(60, ctx.measureText(text).width / 2 + 16);
-  x = Math.max(half + 18, Math.min(innerWidth - half - 18, x));
-  y = Math.max(40, Math.min(innerHeight - 52, y));
+  x = Math.max(bounds.left + half + 18, Math.min(bounds.right - half - 18, x));
+  y = Math.max(bounds.top + 40, Math.min(bounds.bottom - 52, y));
   const float = reduced ? 0 : Math.max(0, t - .6);
   y -= 22 * float + 9 * float * float;
   const spring = reduced ? 1 : 1 - Math.exp(-11 * t) * Math.cos(17 * t);

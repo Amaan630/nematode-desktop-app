@@ -172,3 +172,16 @@ The physical floor supports the blanket edge, not just the character origins. Re
 preserve the visible pose. Reduced motion keeps the drop and landing while omitting decorative sway.
 Picnic's menu has Send a heart, Send I love you, and End picnic. The last action packs up and returns to
 walking together. The kitten's four planted paws share a ground line; only a swinging paw lifts above it.
+
+### Size slider
+
+A 264 × 56 px cream strip sits above the fan, with the same stable marker wobble, berry Lilita One label,
+pink thumb and dark pink grip strokes as the approved mockup. The default 1× is centered between 0.5× and
+1.5×. The minus/plus marks step by 0.05; dragging adjusts continuously in 0.01 steps. A small center tick
+marks the original size. The number below the thumb follows it. The whole control shares the fan's crisp
+SVG opening/closing spring, keyboard focus treatment, and reduced-motion behavior.
+
+The complete scene scales uniformly, including its ink widths, hats, effects, rope and picnic materials.
+The menu stays at its normal readable size and reserves space for the strip when fitting or flipping near
+screen edges. Inspect at both extremes, on Retina screens, while dragging, and after reload. No character
+art is redrawn or given a separate sizing implementation.

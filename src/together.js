@@ -17,7 +17,7 @@ class Together {
     this.active = true;
     this.guest = this.actors.acquire(id, character, 'scene');
     const alreadyHere = this.guest.visible;
-    Object.assign(this.guest, { x: this.guest.x ?? -character.width, t: alreadyHere ? 2 : 0,
+    Object.assign(this.guest, { t: alreadyHere ? 2 : 0,
       phase: 0, waiting: !alreadyHere, leaving: false });
     if(presentation) this.presentation=presentation(this.guest);
   }
@@ -34,6 +34,8 @@ class Together {
     const g = this.guest;
     if (!g) return;
     if (!visible) { g.visible = false; if (!this.active) { this.actors.release(g, 'scene'); this.guest = null; } return; }
+    const left=at.bounds?.left ?? 0;
+    g.x ??= left-g.character.width;
     if (g.waiting && !g.leaving) {
       if (!at.settled) return; // let the resident arrive before casting the rope
       g.waiting = false;
@@ -47,18 +49,18 @@ class Together {
     g.t += dt;
     g.y ??= at.ground;
     const gap = (owner.width + c.width) / 2 + 50;
-    const target = at.x >= gap + c.width / 2 ? at.x - gap : at.x + gap;
+    const target = at.x >= left + gap + c.width / 2 ? at.x - gap : at.x + gap;
     const oldX = g.x, oldY = g.y;
     if (g.leaving) g.x -= 210 * dt;
     else if (g.t > .65 && g.t < 2) {
       const u = Math.min(1, (g.t - .65) / 1.35), ease = u * u * (3 - 2 * u);
-      g.x = -c.width + (target + c.width) * ease;
+      g.x = left-c.width + (target-left+c.width) * ease;
       g.y = at.ground;
     } else if (g.t >= 2) {
       g.x += (target - g.x) * Math.min(1, dt * 8);
       g.y += (at.ground - g.y) * Math.min(1, dt * 8);
     }
-    if (g.leaving && g.x < -c.width) { this.actors.release(g, 'scene'); g.visible = false; this.guest = null; return; }
+    if (g.leaving && g.x < left-c.width) { this.actors.release(g, 'scene'); g.visible = false; this.guest = null; return; }
     const moving = Math.abs(g.x - oldX) > .15 || Math.abs(g.y - oldY) > .15;
     g.phase = (g.phase + (moving ? dt * c.gait.hz : 0)) % 1;
     g.ready = g.t >= 2 && !g.leaving;
@@ -66,7 +68,7 @@ class Together {
     if (!g.leaving || g.t < .35) {
       ctx.save();
       ctx.globalAlpha = g.leaving ? 1 - g.t / .35 : 1;
-      const end = g.t < .65 && !g.leaving ? at.x + (-c.width - at.x) * Math.min(1, g.t / .65) : g.x;
+      const end = g.t < .65 && !g.leaving ? at.x + (left-c.width - at.x) * Math.min(1, g.t / .65) : g.x;
       drawRope(ctx, at.x, at.ground - owner.height * .4, end, g.y - c.height * .4, g.t < .65);
       ctx.restore();
     }

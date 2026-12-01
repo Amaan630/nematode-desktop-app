@@ -536,3 +536,28 @@ queued gestures and scene exits wait until landing. Reduced motion retains gravi
 Tests cover drops, throws, mid-air catches, all drag targets, cancellation, and 30/60/144 Hz settling.
 
 Release 0.3.15 includes the scene interaction ownership, picnic physics, and kitten paw corrections above.
+
+### Saved scene size
+
+The right-click controls include a hand-drawn Size slider above the fan. Range is 0.5×–1.5×, with the
+released 1× size exactly at the midpoint. It responds live, stays open during resizing, supports arrow keys
+and Home/End, and saves `nematode-size` in localStorage. This is a local viewing preference, separate from
+shared appearance and scene state: all residents, visitors, props and effects on this computer use it.
+The fan and slider remain normal desktop size. Both spring through the existing SVG transforms.
+
+`src/viewport.js` owns the conversion between scene units and desktop pixels. Characters and scenes draw
+in their original units; `overlay.js` applies one canvas transform, including device pixel ratio, before
+rendering any actor, rope, prop, heart, speech bubble or dust. Size changes anchor the resident's current
+position without rewriting actor coordinates or animation state. Persist only size, not the viewport offset.
+Native presence messages and pointer history remain desktop pixels; convert at the overlay boundary.
+Hit testing uses the same canvas transform; dragging and release velocity convert to scene units once.
+
+Scene renderers receive `at.bounds = {left,top,right,bottom}` and `at.floor` in scene units. Use those for
+arrivals, departures and collision limits; never assume the left/top desktop edge is zero. New characters
+and scene modes inherit size without their own scale logic. Do not multiply individual character dimensions,
+hats, knot widths, prop coordinates or physics constants by the preference. Tray icons and the website
+keep their existing independent preview sizes. `tests/social.mjs` covers real slider pointer/keyboard input,
+reload persistence, all characters at 0.5×/1×/1.5×, dragging, tab targets, picnic floor contact, and new renderers.
+
+Release 0.3.16 introduces the saved size control and scene viewport above. Browser regressions and native
+Mac slider/picnic checks passed; native Windows interaction remains unverified.

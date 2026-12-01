@@ -12,3 +12,15 @@
 .action-fan [role=menuitem]:focus-visible .segment { fill: #ffe0e5; stroke: #a63d60; stroke-width: 2.5 }
 .action-fan .symbol { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none }
 .action-fan text { fill: currentColor; font: 14px 'Lilita One', sans-serif; text-anchor: middle; pointer-events: none }
+
+.action-fan .size-control { color: #85324e; cursor: ew-resize; outline: none }
+.action-fan .size-control .paper { fill: #fff9eb; stroke: #c57a88; stroke-width: 1.9; stroke-linejoin: round }
+.action-fan .size-control:focus-visible .paper { stroke: #a63d60; stroke-width: 2.5 }
+.action-fan .size-label { text-anchor: start; font-size: 16px }
+.action-fan .size-value { font-size: 11px }
+.action-fan .size-sign { stroke: #85324e; stroke-width: 2 }
+.action-fan .size-track { stroke: #dfb4bc; stroke-width: 5 }
+.action-fan .size-fill { stroke: #c96382; stroke-width: 5 }
+.action-fan .size-center { stroke: #c57a88; stroke-width: 1.5 }
+.action-fan .size-thumb { fill: #ffc9d9; stroke: #a63d60; stroke-width: 2 }
+.action-fan .size-thumb .grip { fill: none; stroke-width: 1.5 }

@@ -44,3 +44,7 @@ fan, gestures, and hat hit areas at Retina scale. `scripts/hats.html` renders al
 **Character → Kitten** is the approved orange tabby with a staggered four-paw walk, sage-green eyes,
 and fitted hats. `src/characters/kitten.js` uses the same character/appearance contract in the app,
 playground, website, shared gestures, and menu previews.
+
+Right-click the character to test **Size** above the fan. The selection survives UI reloads and restarts;
+the development origin remembers it separately from the installed app. Try both ends while Together or
+in Picnic Mode, then drag and release the scene to check the cursor and desktop floor still line up.

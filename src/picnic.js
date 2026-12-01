@@ -65,7 +65,7 @@ class PicnicBody {
   }
   move(dx,dy) { this.x+=dx;this.ground+=dy;this.travel+=dx; }
   release({vx=0,vy=0}={}) { this.held=false;this.falling=true;this.vx=vx;this.vy=vy; }
-  step(dt,floor,screenWidth,bounds,reduced) {
+  step(dt,floor,screen,bounds,reduced) {
     if(!this.active||dt<=0)return;
     const speed=this.held?Math.max(-1500,Math.min(1500,this.travel/dt)):this.vx;
     this.travel=0;
@@ -89,9 +89,9 @@ class PicnicBody {
       });
       const left=Math.min(...points.map(p=>p[0])),right=Math.max(...points.map(p=>p[0]));
       const top=Math.min(...points.map(p=>p[1])),bottom=Math.max(...points.map(p=>p[1]));
-      if(this.x+left<0){this.x=-left;this.vx=Math.abs(this.vx)*.35;}
-      if(this.x+right>screenWidth){this.x=screenWidth-right;this.vx=-Math.abs(this.vx)*.35;}
-      if(this.ground+top<0){this.ground=-top;this.vy=Math.abs(this.vy)*.35;}
+      if(this.x+left<screen.left){this.x=screen.left-left;this.vx=Math.abs(this.vx)*.35;}
+      if(this.x+right>screen.right){this.x=screen.right-right;this.vx=-Math.abs(this.vx)*.35;}
+      if(this.ground+top<screen.top){this.ground=screen.top-top;this.vy=Math.abs(this.vy)*.35;}
       const landing=floor-bottom;
       if(this.ground>=landing){
         this.ground=landing;
@@ -132,7 +132,7 @@ class PicnicScene {
     const bounds=[[-gap/2-width/2,depth*.35-5],[-gap/2+width/2,depth*.35-5],
       [basketCenter-25,3.5+body.basketDrop],[basketCenter+25,3.5+body.basketDrop],[basketCenter,-40+body.basketDrop],[0,9],[-gap,9],
       [owner.width/2,-owner.height-20],[-gap-c.width/2,-c.height-20]];
-    body.step(settled?at.dt:0,at.floor??at.ground,at.screenWidth??innerWidth,bounds,reduced);
+    body.step(settled?at.dt:0,at.floor??at.ground,at.bounds??{left:0,top:0,right:innerWidth,bottom:innerHeight},bounds,reduced);
     guest.x+=body.x-this.previous.x;guest.y=(guest.y??at.ground)+body.ground-this.previous.ground;
     this.previous={x:body.x,ground:body.ground};
     at={...at,x:body.x,ground:body.ground,dt:!settled||this.moving?0:at.dt};
@@ -147,7 +147,7 @@ class PicnicScene {
     this.elapsed+=dt;
     let walking=false,face=1;
     if(['fetch','arrive','approach','retrieve','depart','return'].includes(this.phase)) {
-      const target=this.phase==='retrieve'?placement:['arrive','approach','return'].includes(this.phase)?destination:-c.width-65;
+      const target=this.phase==='retrieve'?placement:['arrive','approach','return'].includes(this.phase)?destination:(at.bounds?.left??0)-c.width-65;
       const distance=target-guest.x;face=Math.sign(distance)||1;walking=Math.abs(distance)>1;
       guest.phase=(guest.phase+dt*c.gait.hz)%1;
       guest.x+=Math.sign(distance)*Math.min(Math.abs(distance),210*c.gait.pace(guest.phase)*dt);

@@ -23,6 +23,9 @@ const CLICK_PX = 5, CLICK_S = .25;           // a press that moves less and lets
 
 const tauri = window.__TAURI__?.core;
 const cv = document.querySelector('canvas'), ctx = cv.getContext('2d');
+const viewport = new SceneViewport(Number.parseFloat(localStorage.getItem('nematode-size')));
+const sceneBounds = () => viewport.bounds(innerWidth, innerHeight);
+const floor = () => viewport.world(0, want.floor).y;
 let dpr = 1;
 function fit() {
   dpr = devicePixelRatio;
@@ -51,7 +54,7 @@ function setHat(id) { if (Object.hasOwn(HATS, id)) { hatId = id; refreshAppearan
 tauri?.invoke('get_hat').then(setHat).catch(console.error);
 function setCharacter(id) { if (!Object.hasOwn(CHARACTERS, id)) return; fan.hide(); characterId = id; refreshAppearance(); }
 tauri?.invoke('get_character').then(setCharacter).catch(() => {});
-const OFF = () => -character().width; // just past the left edge
+const OFF = () => sceneBounds().left - character().width; // just past the left edge
 
 // --- State ---------------------------------------------------------------------------------------
 // n.y is where his feet are. want is what the app says he should be doing:
@@ -72,7 +75,7 @@ function nema(m) {
   want.mode = m.mode;
   if (n.state === 'gone') {
     if (want.mode === 'away' && !delivery.active) return;
-    Object.assign(n, { x: OFF(), y: want.mode === 'tab' ? want.y : want.floor });
+    Object.assign(n, { x: OFF(), y: want.mode === 'tab' ? viewport.world(want.x,want.y).y : floor() });
   }
   if (['gone', 'walk', 'stomp', 'idle'].includes(n.state)) go(); // held/fly/leap check `want` when they finish
   start();
@@ -80,16 +83,16 @@ function nema(m) {
 function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
 
 // --- Deciding where to go ------------------------------------------------------------------------
-const clampX = x => Math.max(character().width, Math.min(innerWidth - character().width, x));
+const clampX = x => Math.max(sceneBounds().left + character().width, Math.min(sceneBounds().right - character().width, x));
 function goal() {
   const placement=together.presentation?.placement;
   if (placement) return placement;
-  if (delivery.active && want.mode === 'away') return { x: innerWidth * .6, y: want.floor, then: 'idle' };
-  if (together.presentation || (scenes[session.mode]?.resting && together.active)) return { x: n.home ?? clampX(innerWidth/2), y: want.floor, then: 'idle' };
-  if (want.mode === 'tab') return { x: want.x, y: want.y, then: 'stomp' };
+  if (delivery.active && want.mode === 'away') return { x: viewport.world(innerWidth * .6,0).x, y: floor(), then: 'idle' };
+  if (together.presentation || (scenes[session.mode]?.resting && together.active)) return { x: n.home ?? clampX(viewport.world(innerWidth/2,0).x), y: floor(), then: 'idle' };
+  if (want.mode === 'tab') return { ...viewport.world(want.x,want.y), then: 'stomp' };
   if (want.mode === 'free') {
-    n.home ??= clampX(innerWidth * (.25 + Math.random() * .5));
-    return { x: n.home, y: want.floor, then: 'idle' };
+    n.home ??= clampX(viewport.world(innerWidth * (.25 + Math.random() * .5),0).x);
+    return { x: n.home, y: floor(), then: 'idle' };
   }
   return { x: OFF(), y: n.y, then: 'gone' };
 }
@@ -144,12 +147,12 @@ function stomp(t) {
 
 // Thrown: gravity, spin, bounce off every screen edge, slide to a stop on the floor, stand up, carry on.
 function fly(dt) {
-  const W = innerWidth, H = want.floor, side = character().width * .3;
+  const bounds = sceneBounds(), H = floor(), side = character().width * .3;
   n.vy += G * dt; n.x += n.vx * dt; n.y += n.vy * dt; n.rot += n.vr * dt;
-  if (n.x < side || n.x > W - side) {
-    n.x = Math.min(W - side, Math.max(side, n.x)); n.vx *= -BOUNCE; n.vr *= -.6;
+  if (n.x < bounds.left + side || n.x > bounds.right - side) {
+    n.x = Math.min(bounds.right - side, Math.max(bounds.left + side, n.x)); n.vx *= -BOUNCE; n.vr *= -.6;
   }
-  if (n.y < character().height) { n.y = character().height; n.vy = Math.abs(n.vy) * BOUNCE; }
+  if (n.y < bounds.top + character().height) { n.y = bounds.top + character().height; n.vy = Math.abs(n.vy) * BOUNCE; }
   if (n.y >= H) {
     n.y = H;
     if (n.vy > 250) {
@@ -202,7 +205,7 @@ function drawDust(dt) {
 // Click him and a heart pops out above his head, then floats up, swaying, and fades away.
 function heart(colors = HEART_COLORS, from) {
   const y = from?.y ?? n.y - character().height * 1.05;
-  hearts.push({ x: from?.x ?? n.x, y: colors === GOLD_HEART_COLORS ? Math.max(80, y) : y,
+  hearts.push({ x: from?.x ?? n.x, y: colors === GOLD_HEART_COLORS ? Math.max(sceneBounds().top + 80, y) : y,
     toX: from ? n.x : null, colors, t: 0, sway: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 });
   start();
 }
@@ -245,12 +248,15 @@ function tick(now) {
   const accel = [(v[0] - prevVel[0]) / dt, (v[1] - prevVel[1]) / dt];
   prevPos = n.state === 'gone' ? null : [n.x, n.y]; prevVel = v;
 
+  ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
+  viewport.apply(ctx,dpr);
+  const bounds=sceneBounds();
   const delivering = delivery.active;
-  delivery.draw(ctx, { x: n.x, ground: n.y, dt, now }, character());
+  delivery.draw(ctx, { x: n.x, ground: n.y, dt, now, bounds }, character());
   if (delivering && !delivery.active && ['idle', 'stomp', 'walk'].includes(n.state)) go();
   const scenePlacement=together.presentation?.placement;
-  const sceneHit = together.draw(ctx, { x: n.x, ground: n.y, dt, now, floor:want.floor, screenWidth:innerWidth, settled: ['idle', 'stomp'].includes(n.state) }, character(), n.state !== 'gone');
+  const sceneHit = together.draw(ctx, { x: n.x, ground: n.y, dt, now, floor:floor(), bounds, settled: ['idle', 'stomp'].includes(n.state) }, character(), n.state !== 'gone');
   const placement=together.presentation?.placement;
   if (placement) Object.assign(n,{x:placement.x,y:placement.y,home:placement.x});
   if (scenePlacement && !placement) go();
@@ -267,7 +273,8 @@ function tick(now) {
 // mouse, so you can grab him. A press only becomes a grab once it moves or lasts; a quick click gets a heart.
 function isOver(x, y) {
   if (!hit) return false;
-  ctx.lineWidth = 14;
+  viewport.apply(ctx,dpr);
+  ctx.lineWidth = 14 / viewport.scale;
   return ctx.isPointInPath(hit, x * dpr, y * dpr) || ctx.isPointInStroke(hit, x * dpr, y * dpr);
 }
 function setHover(h) {
@@ -280,27 +287,33 @@ function setHover(h) {
 function pollCursor() {
   if (!tauri || drag || polling || n.state === 'gone') return;
   polling = true;
-  tauri.invoke('cursor').then(([x, y]) => { n.cursor = [x, y]; setHover(isOver(x, y)); }).finally(() => polling = false);
+  tauri.invoke('cursor').then(([x, y]) => { const point=viewport.world(x,y); n.cursor = [point.x, point.y]; setHover(isOver(x, y)); }).finally(() => polling = false);
 }
 
 function grab() {
   clearTimeout(press.timer);
   cv.style.cursor = 'grabbing';
   drag = press; press = null;
-  drag.target = together.presentation?.dragTarget?.({x:drag.x,y:drag.y});
+  drag.target = together.presentation?.dragTarget?.(viewport.world(drag.x,drag.y));
   if (!drag.target) Object.assign(n, { state: 'held', vx: 0, vy: 0 });
   start();
 }
 cv.addEventListener('pointermove', e => {
   if (press && (Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_PX || e.timeStamp - press.at > CLICK_S * 1000)) grab();
-  if (!drag) return press || tauri || (n.cursor = [e.clientX, e.clientY], setHover(isOver(e.clientX, e.clientY))); // browser preview
-  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if (!drag) {
+    if (!press && !tauri) {
+      const point=viewport.world(e.clientX,e.clientY);
+      n.cursor=[point.x,point.y];setHover(isOver(e.clientX,e.clientY));
+    }
+    return;
+  }
+  const dx=(e.clientX-drag.x)/viewport.scale, dy=(e.clientY-drag.y)/viewport.scale;
   if (drag.target) drag.target.move(dx,dy);
   else { n.x += dx; n.y += dy; }
   drag.x = e.clientX; drag.y = e.clientY;
   drag.hist.push([e.timeStamp, e.clientX, e.clientY]);
   while (drag.hist.length > 2 && e.timeStamp - drag.hist[0][0] > 80) drag.hist.shift();
-  if (!drag.target) n.rot += (Math.max(-.6, Math.min(.6, (e.clientX - drag.hist[0][1]) * .01)) - n.rot) * .3; // swing with the drag
+  if (!drag.target) n.rot += (Math.max(-.6, Math.min(.6, (e.clientX - drag.hist[0][1]) / viewport.scale * .01)) - n.rot) * .3; // swing with the drag
 });
 cv.addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.ctrlKey || fan.open || together.locksInput) return;
@@ -316,7 +329,7 @@ cv.addEventListener('pointerup', e => {
   const [t0, x0, y0] = drag.hist[0], dt = Math.max(.016, (e.timeStamp - t0) / 1000);
   const clamp = v => Math.max(-4000, Math.min(4000, v));
   const stopped=e.timeStamp-drag.hist.at(-1)[0]>80;
-  const velocity={vx:stopped?0:clamp((e.clientX-x0)/dt),vy:stopped?0:clamp((e.clientY-y0)/dt)};
+  const velocity={vx:stopped?0:clamp((e.clientX-x0)/dt/viewport.scale),vy:stopped?0:clamp((e.clientY-y0)/dt/viewport.scale)};
   if (drag.target) drag.target.release(velocity);
   else {
     Object.assign(n, {state:'fly',...velocity,t:0});
@@ -362,7 +375,7 @@ function selectScene(state, peer = connection?.peer) {
   session = structuredClone(state);
   localStorage.setItem('nematode-session', JSON.stringify({ state: session, peer }));
   if (!together.presentation?.placement) {
-    if (changed) n.home = clampX(innerWidth / 2);
+    if (changed) n.home = clampX(viewport.world(innerWidth / 2,0).x);
     go();
   }
   start();
@@ -400,7 +413,13 @@ const fan = new ActionFan(
     catch (e) { console.error(e); say('Couldn’t send'); }
   },
   () => { setHover(false); tauri?.invoke('release'); },
+  { get: () => viewport.scale, set: setSize },
 );
+function setSize(value) {
+  viewport.resize(value,{x:n.x,y:n.y});
+  localStorage.setItem('nematode-size',String(viewport.scale));
+  start();
+}
 
 // The same presentation path serves real incoming gestures and Debug previews.
 function receiveGesture(event, complete = () => {}) {
@@ -446,13 +465,16 @@ function say(text, from) {
 }
 function drawWords(dt) {
   words = words.filter(w => (w.t += dt) < 3.6);
-  for (const w of words) drawSpeech(ctx, w.text, w.x, w.y, w.t, reducedMotion.matches);
+  for (const w of words) drawSpeech(ctx, w.text, w.x, w.y, w.t, reducedMotion.matches, sceneBounds());
 }
 cv.addEventListener('contextmenu', e => {
   e.preventDefault();
   if (drag || press || together.presentation?.moving || n.state === 'gone' || !isOver(e.clientX, e.clientY)) return;
   if (fan.open) fan.hide();
-  else { fan.show(n.x, n.y - character().height, n.y); setHover(true); }
+  else {
+    const point=viewport.screen(n.x,n.y);
+    fan.show(point.x, point.y - character().height * viewport.scale, point.y); setHover(true);
+  }
 });
 document.addEventListener('pointerdown', e => {
   if (fan.open && !fan.element.contains(e.target)) { e.stopPropagation(); fan.hide(); }

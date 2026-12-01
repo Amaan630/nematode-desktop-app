@@ -120,7 +120,7 @@ Confirmed successful in real use on November 22, 2026. Preserve this release’s
 Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commit, then tag it:
 
 ```bash
-git tag v0.3.15 && git push --tags
+git tag v0.3.16 && git push --tags
 ```
 
 GitHub Actions builds the Mac and Windows versions and publishes a release with `latest.json`, which installed copies check for updates. Updates are signed with `~/.tauri/nematode.key`, which is also stored as the `TAURI_SIGNING_PRIVATE_KEY` repo secret. If that key is lost, installed copies can't update.
@@ -153,3 +153,9 @@ Release 0.3.14 adds the picnic arrival and per-character sitting animations whil
 
 Release 0.3.15 fixes kitten paw grounding and picnic interaction: drag the whole scene with swing,
 basket sway, blanket ripple, and gravity. Picnic owns its menu actions and offers End picnic.
+
+Right-click and use **Size** above the fan to resize everything on your desktop, including visitors,
+hearts, the Together rope and picnics. The middle (1×) is the original size; your choice is remembered.
+The menu stays readable at its normal size.
+
+Release 0.3.16 adds the saved Size slider and shared scene scaling.

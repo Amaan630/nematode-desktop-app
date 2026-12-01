@@ -5,10 +5,11 @@ class Delivery {
   enqueue(character, action, complete = () => {}, id = "preview-sender") { this.queue.push({ character, action, complete, id }); }
 
   draw(ctx, at, owner) {
+    const left=at.bounds?.left ?? 0;
     if (!this.guest && this.queue.length) {
       const { character, action, complete, id } = this.queue.shift();
       const actor = this.actors.acquire(id, character, 'delivery');
-      actor.x ??= -character.width; actor.y ??= at.ground;
+      actor.x ??= left-character.width; actor.y ??= at.ground;
       this.guest = { complete, actor, action, phase: 0, state: 'arrive', t: 0, attached: actor.owners.has('scene') };
     }
     const g = this.guest;
@@ -23,8 +24,8 @@ class Delivery {
     }
     if (g.attached) { g.attached = false; g.state = g.state === 'give' ? 'leave' : 'arrive'; }
     const gap = (owner.width + c.width) / 2 + 28;
-    const destination = at.x >= gap + c.width / 2 ? at.x - gap : at.x + gap;
-    const target = g.state === 'leave' ? -c.width - 1 : destination;
+    const destination = at.x >= left + gap + c.width / 2 ? at.x - gap : at.x + gap;
+    const target = g.state === 'leave' ? left-c.width-1 : destination;
     const walking = g.state !== 'give';
     if (walking) {
       g.phase = (g.phase + at.dt * c.gait.hz) % 1;
@@ -36,7 +37,7 @@ class Delivery {
       g.state = 'give'; g.t = 0; this.give(g.action, { x: actor.x, y: actor.y - c.height - 8 });
     }
     if (g.state === 'give' && (g.t += at.dt) > 2) g.state = 'leave';
-    if (g.state === 'leave' && actor.x <= -c.width) { this.actors.release(actor, 'delivery'); actor.visible = false; this.guest = null; g.complete(); return; }
+    if (g.state === 'leave' && actor.x <= left-c.width) { this.actors.release(actor, 'delivery'); actor.visible = false; this.guest = null; g.complete(); return; }
     actor.visible = true; actor.ready = g.state === 'give';
     c.draw(ctx, { ...at, x: actor.x, ground: actor.y, face: g.state === 'leave' ? -1 : Math.sign(at.x - actor.x) || 1,
       rot: 0, accel: [0, 0] }, { state: walking ? 'walk' : 'idle', phase: g.phase, t: g.t,

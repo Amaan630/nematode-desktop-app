@@ -137,7 +137,7 @@ try {
     const r = fan.element.getBoundingClientRect(); return {x:r.left, y:r.top};
   })()`);
   const mouse = (type, x, y, buttons = 0) => call('Input.dispatchMouseEvent', {
-    type, x:fanBounds.x + x, y:fanBounds.y + y, button:type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount:1,
+    type, x:fanBounds.x + x, y:fanBounds.y + y + 64, button:type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount:1,
   });
   await mouse('mousePressed', 50, 123, 1);
   await mouse('mouseMoved', 114, 58, 1);
@@ -344,12 +344,12 @@ try {
     const landings=[];
     for(const hz of [30,60,144]){
       const body=new PicnicBody(350,330);body.grab({x:350,y:280});body.move(30,-70);
-      body.step(1/60,550,900,supports,false);
+      body.step(1/60,550,{left:0,top:0,right:900,bottom:600},supports,false);
       check(body.angle!==0 && body.flutter>0,'Drag motion drives swing and cloth');
       const before={x:body.x,y:body.ground};body.release({vx:420,vy:-240});
-      body.step(1/hz,550,900,supports,false);
+      body.step(1/hz,550,{left:0,top:0,right:900,bottom:600},supports,false);
       check(body.x>before.x && body.ground<before.y,'Release preserves throw momentum');
-      for(let i=0;i<hz*6;i++)body.step(1/hz,550,900,supports,false);
+      for(let i=0;i<hz*6;i++)body.step(1/hz,550,{left:0,top:0,right:900,bottom:600},supports,false);
       check(!body.falling && Math.abs(body.ground-538)<.01,'Gravity lands the blanket edge on the floor');
       check(body.x>=130 && body.x<=800,'Whole scene stays inside horizontal bounds');
       check(Math.abs(body.basket)<.002 && body.flutter<.01,'Basket and cloth settle without idle wobble');
@@ -358,14 +358,14 @@ try {
     check(Math.max(...landings)-Math.min(...landings)<12,'Physics remains consistent across frame rates: '+landings.join(','));
     {
       const body=new PicnicBody(400,200);body.grab({x:400,y:150});body.move(80,-40);
-      body.step(1/60,550,900,supports,false);body.release({vx:500,vy:100});
-      body.step(.05,550,900,supports,false);
+      body.step(1/60,550,{left:0,top:0,right:900,bottom:600},supports,false);body.release({vx:500,vy:100});
+      body.step(.05,550,{left:0,top:0,right:900,bottom:600},supports,false);
       const point=body.matrix.transformPoint({x:body.x-40,y:body.ground-20});
       const before=body.matrix.transformPoint({x:body.x,y:body.ground});
       body.grab(point);
       const after=body.matrix.transformPoint({x:body.x,y:body.ground});
       check(Math.hypot(before.x-after.x,before.y-after.y)<.01,'Airborne re-grab preserves the visible pose');
-      body.release();for(let i=0;i<360;i++)body.step(1/60,550,900,supports,true);
+      body.release();for(let i=0;i<360;i++)body.step(1/60,550,{left:0,top:0,right:900,bottom:600},supports,true);
       check(!body.falling && body.angle===0 && body.flutter===0,'Reduced motion retains gravity without decorative sway');
     }
     // The curled and flat cloth meet at the same material edge, throughout unfurling.
@@ -448,10 +448,113 @@ try {
     })()`);
     await run(`(async()=>{while(liveReceiver.running) await new Promise(r=>setTimeout(r,1)); await liveReceiver.cycle(); liveReceiver.stop(); check(liveReceiver.state.inbox.length===0 && liveReceiver.state.receipts.length===0, 'overlay completion acknowledges real HTTP gesture')})()`);
   }
-  console.log('Passed: fan actions, edge placement, dismissal, both visitors, rope lifecycle, gold delivery, temporary summon, reduced motion and client routing.');
+  // Scaling is a viewport preference, shared by every scene and every character.
+  await run(`
+    fan.hide(); together.guest=null;together.active=false;together.presentation=null;actors.byId.clear();
+    delivery.guest=null;delivery.queue.length=0;hearts=[];words=[];dust=[];session={mode:'solo'};
+    viewport.offset={x:0,y:0};viewport.scale=1;
+    setCharacter('kitten');setHat('cap');
+    Object.assign(n,{x:450,y:550,home:450,state:'idle',cursor:null,nextWander:100});want.mode='free';want.floor=550;
+    step(.02);openFan();fan.element.querySelector('svg').setCurrentTime(1);
+    check(fan.element.querySelector('[role=slider]').getAttribute('aria-valuenow')==='1','Current size is the slider midpoint');
+    window.sizeAnchor=viewport.screen(n.x,n.y);
+  `);
+  const slider = await run(`(() => {const c=fan.element.querySelector('[role=slider]'); const m=c.getScreenCTM();return {x:m.e,y:m.f};})()`);
+  for(const [type,x] of [['mousePressed',100],['mouseMoved',206],['mouseReleased',206]]) {
+    await call('Input.dispatchMouseEvent',{type,x:slider.x+x,y:slider.y+27,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1});
+  }
+  await run(`
+    check(viewport.scale===1.5 && localStorage.getItem('nematode-size')==='1.5','Pointer slider updates and remembers size');
+    check(fan.open && !press && !drag,'Resizing keeps the menu open without grabbing or sending a gesture');
+    const point=viewport.screen(n.x,n.y);
+    check(Math.hypot(point.x-sizeAnchor.x,point.y-sizeAnchor.y)<.01,'Resizing anchors the character in place');
+    const slider=fan.element.querySelector('[role=slider]');
+    slider.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+    check(viewport.scale===.5,'Keyboard can select the minimum size');
+    slider.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    check(viewport.scale===.55 && document.activeElement===slider,'Slider arrows do not navigate gesture actions');
+    slider.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));
+    check(viewport.scale===1.5,'Keyboard can select the maximum size');fan.hide();
+    window.pointer=(type,x,y)=>{const e=new PointerEvent(type,{clientX:x,clientY:y,button:0,pointerId:1,bubbles:true});Object.defineProperty(e,'timeStamp',{value:last});cv.dispatchEvent(e);};
+    window.resetScene=()=>{
+      fan.hide();together.guest=null;together.active=false;together.presentation=null;actors.byId.clear();
+      delivery.guest=null;delivery.queue.length=0;hearts=[];words=[];dust=[];session={mode:'solo'};
+      viewport.offset={x:0,y:0};viewport.scale=1;
+      Object.assign(n,{x:450,y:550,home:450,state:'idle',cursor:null,nextWander:100,rot:0,vx:0,vy:0});
+      want.mode='free';want.floor=550;
+    };
+    for(const scale of [.5,1,1.5])for(const id of Object.keys(CHARACTERS)){
+      resetScene();setCharacter(id);setSize(scale);step(.02);
+      const start=viewport.screen(n.x,n.y-25);
+      check(isOver(start.x,start.y),'Scaled '+id+' remains hittable');
+      pointer('pointerdown',start.x,start.y);pointer('pointermove',start.x+60,start.y-70);step(.1);
+      const moved=viewport.screen(n.x,n.y-25);
+      check(Math.abs(moved.x-start.x-60)<.01 && Math.abs(moved.y-start.y+70)<.01,'Drag follows desktop pixels at '+scale+' for '+id);
+      pointer('pointerup',start.x+60,start.y-70);step(6);
+      check(Math.abs(viewport.screen(n.x,n.y).y-want.floor)<.1,'Scaled '+id+' lands on the desktop floor');
+      nema({mode:'tab',x:600,y:240,floor:550});
+      const target=goal(),screen=viewport.screen(target.x,target.y);
+      check(Math.abs(screen.x-600)<.01 && Math.abs(screen.y-240)<.01,'Native tab target converts once at '+scale);
+      resetScene();setCharacter(id);setSize(scale);
+      selectScene({mode:'picnic'});step(18);
+      const scene=together.presentation,guest=together.guest;
+      check(scene.phase==='rest','Scaled picnic arrival completes for '+id);
+      const p=viewport.screen(guest.x,guest.y-20);
+      check(isOver(p.x,p.y),'Scaled picnic companion is hittable');
+      pointer('pointerdown',p.x,p.y);pointer('pointermove',p.x+35,p.y-80);step(.1);
+      check(scene.dragging,'Scaled picnic drags as one composition');
+      pointer('pointerup',p.x+35,p.y-80);step(6);
+      check(!scene.moving,'Scaled picnic lands and settles');
+      const pixels=ctx.getImageData(0,0,cv.width,cv.height).data;let bottom=0;
+      for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)if(pixels[(y*cv.width+x)*4+3]>128)bottom=y/dpr;
+      check(Math.abs(bottom-want.floor)<4*scale,'Scaled picnic drawing reaches the desktop floor within its outline width');
+      const actor=guest;receiveGesture({from:actor.id,action:'heart',payload:{character:actor.character.appearance.character}});step(.1);
+      check(delivery.guest.actor===actor,'Scaled gesture uses the existing companion');
+    }
+    resetScene();setCharacter('kitten');setSize(1.5);step(.02);
+    selectScene({mode:'together'});step(.1);
+    check(together.guest.x < sceneBounds().left,'Rope visitor starts beyond the scaled screen edge');
+    step(4);check(together.guest.ready,'Rope visitor arrives at the larger size');
+    selectScene({mode:'solo'});step(10);check(!together.guest,'Visitor leaves through the scaled screen edge');
+    // New renderers inherit scaling without knowing about it.
+    CHARACTERS.future={...CHARACTERS.kitten,draw(ctx,at,m){window.futureScale=ctx.getTransform().a/dpr;return CHARACTERS.kitten.draw(ctx,at,m);}};
+    setCharacter('future');step(.02);check(futureScale===1.5,'New character adapters inherit the scene transform');
+    setCharacter('kitten');delete CHARACTERS.future;
+    scenes.future={actions:[],create:()=>({draw(ctx){window.futureSceneScale=ctx.getTransform().a/dpr;return new Path2D();}})};
+    selectScene({mode:'future'});step(1);check(futureSceneScale===1.5,'New scene renderers inherit the same transform');
+    resetScene();delete scenes.future;setCharacter('kitten');setHat('cap');setSize(1.5);step(.02);
+    const pos=viewport.screen(n.x,n.y);fan.show(pos.x,pos.y-character().height*viewport.scale,pos.y);
+    fan.element.querySelector('svg').setCurrentTime(1);
+  `);
+  await call('Page.captureScreenshot',{format:'png'}).then(r=>writeFile('/private/tmp/nematode-size-large.png',Buffer.from(r.data,'base64')));
+  await run(`
+    fan.hide();setSize(.5);step(.02);const smallPos=viewport.screen(n.x,n.y);
+    fan.show(smallPos.x,smallPos.y-character().height*viewport.scale,smallPos.y);fan.element.querySelector('svg').setCurrentTime(1);
+  `);
+  await call('Page.captureScreenshot',{format:'png'}).then(r=>writeFile('/private/tmp/nematode-size-small.png',Buffer.from(r.data,'base64')));
+  await run(`setSize(1.25);localStorage.removeItem('nematode-session');`);
+  const reloaded=new Promise(resolve=>{
+    const loaded=({data})=>{if(JSON.parse(data).method==='Page.loadEventFired'){socket.removeEventListener('message',loaded);resolve();}};
+    socket.addEventListener('message',loaded);
+  });
+  await call('Page.reload');await reloaded;
+  for(let i=0;i<100 && !await run('typeof viewport !== "undefined"');i++)await new Promise(r=>setTimeout(r,30));
+  assert.equal(await run('viewport.scale'),1.25,'Size survives a page/app restart');
+  await call('Emulation.setDeviceMetricsOverride',{width:900,height:600,deviceScaleFactor:2,mobile:false});
+  await run(`
+    fit();setCharacter('kitten');setHat('cap');
+    const point=viewport.world(450,550);Object.assign(n,{...point,state:'idle',home:point.x,nextWander:100,cursor:null});
+    setSize(1.5);tick(last+16);
+    const p=viewport.screen(n.x,n.y-25);
+    if(dpr!==2 || !isOver(p.x,p.y))throw Error('Scaled Retina hit testing must match the visible character');
+    const base=viewport.screen(n.x,n.y);fan.show(base.x,base.y-character().height*viewport.scale,base.y);
+    fan.element.querySelector('svg').setCurrentTime(1);
+  `);
+  await call('Page.captureScreenshot',{format:'png'}).then(r=>writeFile('/private/tmp/nematode-size-retina.png',Buffer.from(r.data,'base64')));
+  console.log('Passed: saved scene scale, slider input, scaled dragging and floor contact, fan actions, edge placement, dismissal, both visitors, rope lifecycle, gold delivery, temporary summon, reduced motion and client routing.');
 } finally {
   socket?.close();
   chrome.kill();
   await new Promise(resolve => chrome.exitCode !== null || chrome.signalCode !== null ? resolve() : chrome.once('exit', resolve));
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
