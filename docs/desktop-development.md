@@ -9,7 +9,7 @@ npm run desktop-dev
 This builds a development copy, signs it with Nematode's stable macOS identity, pauses the installed app,
 and opens the development copy on your desktop. Your `/Applications/Nematode.app` stays untouched.
 The character starts summoned. Use the menu bar's **Hat** menu to try Pink beret, Blue baseball cap,
-Cloud beanie, Ribbon sun hat, or No hat. **Character** switches between Nematode, Croissant, and Kitten.
+Cloud beanie, Ribbon sun hat, or No hat. **Character** switches between Nematode, Croissant, Kitten, and Jellycat.
 
 Save a file under `src/` to reload the actual desktop overlay. No rebuild is needed for JavaScript, CSS,
 HTML, or fonts. Reloading restarts the current animation and restores the native Summon/Tab state and

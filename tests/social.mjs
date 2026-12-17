@@ -111,6 +111,21 @@ try {
         if(hat!=='none') check(extra>30 && hittable/extra>.65, 'hat remains attached and hittable at Retina scale: '+character.name+'/'+hat+' '+face+' '+rot+' '+extra+' '+hittable);
       }
     }
+    { // Jellycat's ears: hang at rest, stay still when he does, flop when he moves, and fall toward the ground upside down.
+      const paint=document.createElement('canvas').getContext('2d'), bunny=CHARACTERS.jellycat.create();
+      const pose=(x,rot=0,state='idle')=>bunny.draw(paint,{x,ground:200,face:1,rot,accel:[0,0],dt:1/60,now:1000},
+        {state,phase:0,t:0,stretch:1,hop:0,crouch:0,impact:0,airborne:false});
+      const tips=()=>[-1,1].map(s=>({...bunny.ears.ears[s].at(-1)})), root=()=>bunny.ears.ears[1][0].y;
+      for(let i=0;i<120;i++)pose(100);
+      const rest=tips(); check(rest.every(t=>t.y>root()+30),'ears hang');
+      for(let i=0;i<60;i++)pose(100);
+      check(tips().every((t,i)=>Math.hypot(t.x-rest[i].x,t.y-rest[i].y)<.5),'still bunny, still ears');
+      let swing=0; for(let i=0;i<30;i++){pose(100+i*8,0,'held');swing=Math.max(swing,rest[0].y-tips()[0].y);}
+      check(swing>10,'ears flop when he moves');
+      for(let i=0;i<120;i++)pose(340,Math.PI,'held');
+      check(tips().every(t=>t.y>root()+30),'upside-down ears hang toward the ground');
+      check(bunny.create().ears!==bunny.ears,'visitors have independent ears');
+    }
     window.openFan = () => cv.dispatchEvent(new MouseEvent('contextmenu', {clientX: n.x, clientY: n.y - 30, bubbles: true, cancelable: true}));
     window.pick = label => [...fan.element.querySelectorAll('[role=menuitem]')].find(b => b.getAttribute('aria-label') === label).dispatchEvent(new MouseEvent('click', {bubbles:true}));
     openFan(); check(fan.open, 'right-click opens fan');

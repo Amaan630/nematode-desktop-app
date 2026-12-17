@@ -3,7 +3,7 @@
 // deploy screenshots into the fixed favicon.png and apple-touch-icon.png.
 // Needs CHARACTERS (src/characters/*.js) loaded.
 function faviconCanvas(id, size = 64, rounded = true, fill = .64) {
-  const ch = CHARACTERS[id], idle = { state: 'idle', phase: 0, t: 0, stretch: 1, hop: 0, crouch: 0, impact: 0, airborne: false };
+  const ch = CHARACTERS[id].create?.() || CHARACTERS[id], idle = { state: 'idle', phase: 0, t: 0, stretch: 1, hop: 0, crouch: 0, impact: 0, airborne: false };
   // Draw big, then measure his real outline so every character gets the same even padding.
   const big = document.createElement('canvas'), bx = big.getContext('2d', { willReadFrequently: true });
   big.width = big.height = 512;

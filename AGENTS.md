@@ -35,7 +35,7 @@ overlay over your screen:
   A press that moves or lasts longer becomes a grab (`CLICK_PX`, `CLICK_S` in `overlay.js`).
 - **Right-click** opens a light segmented fan: Send a heart, Send I love you, Be together / Separate. Cloudflare support is
   deployed, with its public endpoint in `src/backend.js`; Be together lassos in another registered character with a hand-drawn red rope.
-- Three **characters**: Nematode (the original), Croissant, and Kitten. More will be added (see §6).
+- Four **characters**: Nematode (the original), Croissant, Kitten, and Jellycat. More will be added (see §6).
 - Five **app icons**, all fixed. **Soft Pink** (Croissant on the site pink) is the default; the dithered four show Nematode.
   The **menu bar icon** is the current character.
 - Opens at login, **auto-updates** from GitHub Releases, one-time **Accessibility** permission on macOS.
@@ -291,7 +291,7 @@ Update signing key: `~/.tauri/nematode.key` (+ `.pub`, embedded in `tauri.conf.j
 - `site/index.html`, pink + cream. Platform-aware button: Mac → "Download for Mac", Windows → "Download for Windows"
   (+ link to the other), phones/tablets (incl. iPads reporting "Mac" with touch) → **"Send to your computer"**
   (share sheet, else copy link) and **no download links**, other computers → both links. Live version from the GitHub
-  API. A **character toggle** (Nematode/Croissant/Kitten, remembered in localStorage) picks who walks in, hops onto the
+  API. A **character toggle** (Nematode/Croissant/Kitten/Jellycat, remembered in localStorage) picks who walks in, hops onto the
   button and stomps — drawn by the same `src/characters/*.js` adapters with the same `motion` shape.
   Reduced motion: he just stands on the button.
 - `pages.yml` deploys on changes to the site, characters, icons, the card or the favicon page: copies
@@ -460,6 +460,13 @@ Release 0.3.9 includes shared appearances, four hats with menu previews, and the
 and fitted hats. `src/characters/kitten.js` uses the same character/appearance contract in the app,
 playground, website, shared gestures, and menu previews.
 
+**Character → Jellycat** is the approved blush plush bunny (`src/characters/jellycat.js`): bead eyes, cream
+pom-pom tail, and a hop instead of a walk. `JellycatEars` is a pair of hanging chains simulated in world space
+and pinned to the head. They respond only to where the head really is, so hops, stomps, drags, throws and spins
+flop them and holding still lets them settle; never add an idle ear timer. `create()` gives each visitor its own
+ears. A large jump in position restarts them at rest. `seated.width` is wider than the drawing on purpose:
+it keeps the ears off the companion's face in Picnic Mode.
+
 - macOS activity uses `kCGSSessionOnConsoleKey` (double S after CG), as returned by
   `CGSessionCopyCurrentDictionary`. The similarly spelled `kCGSessionOnConsoleKey` is absent and blocks all receiving.
 
@@ -561,3 +568,5 @@ reload persistence, all characters at 0.5×/1×/1.5×, dragging, tab targets, pi
 
 Release 0.3.16 introduces the saved size control and scene viewport above. Browser regressions and native
 Mac slider/picnic checks passed; native Windows interaction remains unverified.
+
+Release 0.3.17 adds Jellycat to the app, site and link-preview card.

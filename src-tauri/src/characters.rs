@@ -22,6 +22,7 @@ characters![
     ("nematode", "Nematode"), // the default
     ("croissant", "Croissant"),
     ("kitten", "Kitten"),
+    ("jellycat", "Jellycat"),
 ];
 
 static CURRENT: Mutex<Option<&'static Choice>> = Mutex::new(None);
